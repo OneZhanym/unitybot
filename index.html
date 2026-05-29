@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UnityBot — Your AI assistant for Unity</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161e;
+    --border: #2a2a3a;
+    --accent: #7cffb2;
+    --accent2: #5b8eff;
+    --accent3: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #6a6a80;
+    --glow: rgba(124, 255, 178, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* GRID BG */
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,255,178,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,255,178,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+  }
+
+  .nav-logo span { color: var(--muted); }
+
+  .nav-links {
+    display: flex;
+    gap: 32px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 10px 22px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+
+  .nav-cta:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 120px 48px 80px;
+    z-index: 1;
+    overflow: hidden;
+  }
+
+  .hero-glow {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 800px; height: 800px;
+    background: radial-gradient(ellipse, rgba(124,255,178,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(124,255,178,0.08);
+    border: 1px solid rgba(124,255,178,0.2);
+    padding: 8px 18px;
+    border-radius: 100px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .hero h1 {
+    font-size: clamp(3rem, 8vw, 7rem);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  .hero h1 .line2 {
+    display: block;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255,255,255,0.2);
+  }
+
+  .hero h1 .accent { color: var(--accent); }
+
+  .hero p {
+    max-width: 540px;
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1.7;
+    margin-bottom: 44px;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 14px 32px;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+
+  .btn-primary:hover {
+    opacity: 0.9;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(124,255,178,0.25);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    padding: 14px 32px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.85rem;
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--muted);
+    transform: translateY(-2px);
+  }
+
+  .hero-scroll {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    animation: fadeUp 0.6s 0.5s ease both;
+  }
+
+  .scroll-line {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, var(--accent), transparent);
+    animation: scrollLine 2s infinite;
+  }
+
+  @keyframes scrollLine {
+    0% { transform: scaleY(0); transform-origin: top; }
+    50% { transform: scaleY(1); transform-origin: top; }
+    51% { transform: scaleY(1); transform-origin: bottom; }
+    100% { transform: scaleY(0); transform-origin: bottom; }
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SECTION */
+  section {
+    position: relative;
+    z-index: 1;
+    padding: 100px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .section-label::before {
+    content: '';
+    width: 24px; height: 1px;
+    background: var(--accent);
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    margin-bottom: 16px;
+  }
+
+  .section-sub {
+    font-size: 1rem;
+    color: var(--muted);
+    line-height: 1.6;
+    max-width: 480px;
+  }
+
+  /* VIDEO SECTION */
+  .video-section {
+    padding: 80px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  .video-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: end;
+    margin-bottom: 48px;
+  }
+
+  .video-wrapper {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(124,255,178,0.05);
+  }
+
+  .video-inner {
+    aspect-ratio: 16/9;
+    width: 100%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0d0d14 0%, #12121c 50%, #0a0a12 100%);
+  }
+
+  .video-inner video,
+  .video-inner iframe {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    border: none;
+    object-fit: cover;
+  }
+
+  .video-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    color: var(--muted);
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    justify-content: center;
+    background: linear-gradient(135deg, #0d0d14 0%, #12121c 50%, #0a0a12 100%);
+    transition: opacity 0.3s;
+  }
+
+  .video-placeholder.hidden { opacity: 0; pointer-events: none; }
+
+  .play-ring {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    border: 2px solid rgba(124,255,178,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+
+  .play-ring::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 1px solid rgba(124,255,178,0.1);
+    animation: ringPulse 2.5s infinite;
+  }
+
+  @keyframes ringPulse {
+    0%, 100% { transform: scale(1); opacity: 0.5; }
+    50% { transform: scale(1.15); opacity: 0; }
+  }
+
+  .play-ring:hover {
+    border-color: var(--accent);
+    transform: scale(1.05);
+  }
+
+  .play-icon {
+    width: 0; height: 0;
+    border-style: solid;
+    border-width: 12px 0 12px 22px;
+    border-color: transparent transparent transparent var(--accent);
+    margin-left: 4px;
+  }
+
+  .video-placeholder-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  .video-caption {
+    padding: 16px 20px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .video-caption .dot { color: var(--accent); }
+
+  /* FEATURES */
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 64px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .feature-card {
+    background: var(--card);
+    padding: 36px 32px;
+    position: relative;
+    transition: background 0.3s;
+  }
+
+  .feature-card:hover { background: #1c1c28; }
+
+  .feature-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .feature-card:nth-child(3) ~ .feature-card::after { display: none; }
+
+  .feature-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 24px;
+    letter-spacing: 0.1em;
+  }
+
+  .feature-icon {
+    font-size: 1.8rem;
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .feature-card h3 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 10px;
+    letter-spacing: -0.02em;
+  }
+
+  .feature-card p {
+    font-size: 0.9rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .feature-tag {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 4px 10px;
+    background: rgba(124,255,178,0.08);
+    border: 1px solid rgba(124,255,178,0.15);
+    border-radius: 100px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+  }
+
+  /* COMMANDS */
+  .commands-section {
+    padding: 80px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+    z-index: 1;
+    position: relative;
+  }
+
+  .commands-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 80px;
+    align-items: start;
+    margin-top: 60px;
+  }
+
+  .command-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .command-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: 1px solid transparent;
+  }
+
+  .command-item:hover, .command-item.active {
+    background: var(--card);
+    border-color: var(--border);
+  }
+
+  .command-item.active { border-color: rgba(124,255,178,0.2); }
+
+  .cmd-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--accent);
+    background: rgba(124,255,178,0.08);
+    padding: 4px 10px;
+    border-radius: 4px;
+    white-space: nowrap;
+    border: 1px solid rgba(124,255,178,0.15);
+    min-width: 120px;
+    text-align: center;
+  }
+
+  .cmd-desc {
+    font-size: 0.9rem;
+    color: var(--muted);
+    line-height: 1.5;
+    padding-top: 3px;
+  }
+
+  /* CHAT DEMO */
+  .chat-demo {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .chat-header {
+    padding: 14px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .chat-avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+  }
+
+  .chat-status { color: var(--accent); }
+
+  .chat-body {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 320px;
+  }
+
+  .msg {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    animation: msgIn 0.3s ease both;
+  }
+
+  .msg.user { flex-direction: row-reverse; }
+
+  @keyframes msgIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .msg-bubble {
+    max-width: 75%;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .msg.bot .msg-bubble {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+
+  .msg.user .msg-bubble {
+    background: rgba(124,255,178,0.12);
+    border: 1px solid rgba(124,255,178,0.2);
+    color: var(--text);
+    border-bottom-right-radius: 4px;
+  }
+
+  .msg-bubble code {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    background: rgba(0,0,0,0.3);
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: var(--accent);
+  }
+
+  /* STACK */
+  .stack-section {
+    padding: 80px 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+    z-index: 1;
+    position: relative;
+  }
+
+  .stack-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 60px;
+  }
+
+  .stack-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px 24px;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .stack-card:hover {
+    border-color: rgba(124,255,178,0.3);
+    transform: translateY(-4px);
+  }
+
+  .stack-card .icon { font-size: 1.5rem; margin-bottom: 12px; }
+  .stack-card .name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .stack-card .role {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* DIVIDER */
+  .divider {
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--border), transparent);
+    margin: 0 48px;
+    width: calc(100% - 96px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 1;
+    padding: 60px 48px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .footer-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    color: var(--accent);
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 32px;
+  }
+
+  .footer-links a {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--text); }
+
+  .footer-copy {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  /* VIDEO UPLOAD HINT */
+  .video-hint {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: rgba(124,255,178,0.1);
+    border: 1px solid rgba(124,255,178,0.2);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: background 0.2s;
+    z-index: 10;
+  }
+
+  .video-hint:hover { background: rgba(124,255,178,0.15); }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    nav { padding: 16px 24px; }
+    .nav-links { display: none; }
+    section, .video-section, .commands-section, .stack-section { padding: 60px 24px; }
+    .video-header { grid-template-columns: 1fr; gap: 32px; }
+    .features-grid { grid-template-columns: 1fr; }
+    .commands-layout { grid-template-columns: 1fr; gap: 40px; }
+    .stack-grid { grid-template-columns: repeat(2, 1fr); }
+    footer { flex-direction: column; gap: 24px; text-align: center; }
+    .hero { padding: 100px 24px 60px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Unity<span>Bot</span></div>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#demo">Demo</a></li>
+    <li><a href="#commands">Commands</a></li>
+    <li><a href="#stack">Tech Stack</a></li>
+  </ul>
+  <a href="https://t.me/GameDesign_AI_Bot" class="nav-cta">Open Bot</a>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-glow"></div>
+
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    AI assistant for game developers
+  </div>
+
+  <h1>
+    Your Unity Expert<br>
+    <span class="line2">right inside <span class="accent">Telegram</span></span>
+  </h1>
+
+  <p>
+    Upload your project docs, describe your game — and get precise Unity & C# answers tailored to your specific project every time.
+  </p>
+
+  <div class="hero-actions">
+    <a href="https://t.me/GameDesign_AI_Bot" class="btn-primary">▶ Try for free</a>
+    <a href="#demo" class="btn-secondary">Watch demo</a>
+  </div>
+
+  <div class="hero-scroll">
+    <div class="scroll-line"></div>
+    Scroll down
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="section-label">Features</div>
+  <h2 class="section-title">A smart assistant<br>that knows your project</h2>
+  <p class="section-sub">Not just another ChatGPT for Unity — the bot remembers your docs and game parameters between sessions.</p>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-num">01</div>
+      <span class="feature-icon">📄</span>
+      <h3>Docs Upload</h3>
+      <p>Supports PDF, DOCX, TXT and Markdown. The bot indexes the text and finds relevant chunks using BM25.</p>
+      <span class="feature-tag">BM25 Search</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">02</div>
+      <span class="feature-icon">🎮</span>
+      <h3>Project Profile</h3>
+      <p>Title, genre, platform, setting — stored in the DB. Genre and platform are auto-normalised via LLM.</p>
+      <span class="feature-tag">LLM Normalisation</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">03</div>
+      <span class="feature-icon">🧠</span>
+      <h3>DeepSeek V4 Flash</h3>
+      <p>Language model via OpenRouter. Generates expert Unity & C# answers and normalises genre and platform on the fly.</p>
+      <span class="feature-tag">OpenRouter</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">04</div>
+      <span class="feature-icon">💾</span>
+      <h3>Persistent Memory</h3>
+      <p>Docs and project data live in SQLite. Nothing is lost between restarts — everything is ready from the first message.</p>
+      <span class="feature-tag">SQLite</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">05</div>
+      <span class="feature-icon">⚡</span>
+      <h3>Flood Protection</h3>
+      <p>Built-in rate limiting with a 2-second cooldown between requests. Stable performance under repeated load.</p>
+      <span class="feature-tag">Rate Limiting</span>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">06</div>
+      <span class="feature-icon">🔍</span>
+      <h3>Smart Retrieval</h3>
+      <p>BM25 selects up to 5 most relevant chunks from your docs. Context window capped at 2 500 characters.</p>
+      <span class="feature-tag">Top-5 Chunks</span>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- VIDEO -->
+<div class="video-section" id="demo">
+  <div class="video-header">
+    <div>
+      <div class="section-label">Demo</div>
+      <h2 class="section-title">See it<br>in action</h2>
+    </div>
+    <p class="section-sub" style="margin-top: 8px;">
+      Full walkthrough: from uploading docs and setting up a project profile — to getting precise Unity code answers.
+    </p>
+  </div>
+
+  <div class="video-wrapper">
+    <div class="video-inner">
+      <video controls style="width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#000;">
+        <source src="demo.mp4" type="video/mp4">
+      </video>
+    </div>
+
+    <div class="video-caption">
+      <span><span class="dot">●</span> UnityBot — feature walkthrough</span>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- COMMANDS -->
+<div class="commands-section" id="commands">
+  <div class="section-label">Commands</div>
+  <h2 class="section-title">Full list of<br>bot commands</h2>
+
+  <div class="commands-layout">
+    <div class="command-list">
+      <div class="command-item active">
+        <div class="cmd-badge">/start</div>
+        <div class="cmd-desc">Welcome message and a quick guide to using the bot</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/newproject</div>
+        <div class="cmd-desc">Start the project form: title, genre, platform, setting (4 steps)</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/myproject</div>
+        <div class="cmd-desc">Display your saved project data</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/clear</div>
+        <div class="cmd-desc">Delete uploaded documentation from memory and the DB</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/clearproject</div>
+        <div class="cmd-desc">Delete saved project profile (form data) from the DB</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/help</div>
+        <div class="cmd-desc">Overview of features and technologies used</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">/cancel</div>
+        <div class="cmd-desc">Cancel the project form at any step</div>
+      </div>
+      <div class="command-item">
+        <div class="cmd-badge">📎 File</div>
+        <div class="cmd-desc">Send a PDF / DOCX / TXT / MD to load into the knowledge base</div>
+      </div>
+    </div>
+
+    <!-- CHAT DEMO -->
+    <div class="chat-demo">
+      <div class="chat-header">
+        <div class="chat-avatar">🤖</div>
+        <div>
+          <div style="color: var(--text);">UnityBot</div>
+          <div class="chat-status">● online</div>
+        </div>
+      </div>
+      <div class="chat-body">
+        <div class="msg bot">
+          <div class="msg-bubble">
+            Hey! I'm a Unity & C# assistant with memory of your project.<br><br>
+            🎮 Set up your profile: <code>/newproject</code>
+          </div>
+        </div>
+        <div class="msg user">
+          <div class="msg-bubble">
+            How do I implement an object pool for bullets in my 2D shooter?
+          </div>
+        </div>
+        <div class="msg bot">
+          <div class="msg-bubble">
+            Based on your project (<b>2D shooter, PC</b>), I'd recommend:<br><br>
+            Create an <code>ObjectPool&lt;T&gt;</code> backed by <code>Queue&lt;GameObject&gt;</code>. On spawn — dequeue; on despawn — call <code>SetActive(false)</code> and enqueue.<br><br>
+            This eliminates GC spikes from frequent bullet instantiation. Want a code sample?
+          </div>
+        </div>
+        <div class="msg user">
+          <div class="msg-bubble">Yes, show me the code!</div>
+        </div>
+        <div class="msg bot">
+          <div class="msg-bubble" style="font-family: 'Space Mono', monospace; font-size: 0.75rem; line-height: 1.7;">
+            <code style="display:block; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 6px; white-space: pre-wrap;">public class BulletPool : MonoBehaviour {
+  Queue&lt;GameObject&gt; pool = new();
+  
+  public GameObject Get() {
+    return pool.Count > 0 
+      ? pool.Dequeue() 
+      : Instantiate(prefab);
+  }
+}</code>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- STACK -->
+<div class="stack-section" id="stack">
+  <div class="section-label">Tech Stack</div>
+  <h2 class="section-title">Built with</h2>
+
+  <div class="stack-grid">
+    <div class="stack-card">
+      <div class="icon">🐍</div>
+      <div class="name">Python 3</div>
+      <div class="role">Core language. Fully async via asyncio.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">✈️</div>
+      <div class="name">python-telegram-bot</div>
+      <div class="role">Telegram Bot API. Custom state manager for the project form.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">🌐</div>
+      <div class="name">OpenRouter API</div>
+      <div class="role">Unified gateway to LLMs. Compatible with the OpenAI SDK.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">🤖</div>
+      <div class="name">DeepSeek V4 Flash</div>
+      <div class="role">Main LLM. Answers questions and normalises genre/platform inputs.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">🔍</div>
+      <div class="name">rank-bm25</div>
+      <div class="role">BM25 algorithm for retrieving relevant documentation chunks.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">💾</div>
+      <div class="name">aiosqlite</div>
+      <div class="role">Async SQLite. Persists chunks and project profiles between sessions.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">📄</div>
+      <div class="name">pypdf</div>
+      <div class="role">Text extraction from PDF project documentation.</div>
+    </div>
+    <div class="stack-card">
+      <div class="icon">📝</div>
+      <div class="name">docx2txt</div>
+      <div class="role">Parses Word .docx documents into plain text.</div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">UnityBot</div>
+  <div class="footer-links">
+    <a href="#features">Features</a>
+    <a href="#demo">Demo</a>
+    <a href="#commands">Commands</a>
+    <a href="https://t.me/GameDesign_AI_Bot">Telegram</a>
+  </div>
+  <div class="footer-copy">2025 — AI assistant for Unity developers</div>
+</footer>
+
+<script>
+  // Smooth active state for command items
+  document.querySelectorAll('.command-item').forEach(item => {
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.command-item').forEach(i => i.classList.remove('active'));
+      item.classList.add('active');
+    });
+  });
+
+  // Scroll reveal
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .stack-card, .command-item').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity 0.5s ease, transform 0.5s ease, background 0.3s, border-color 0.2s';
+    observer.observe(el);
+  });
+</script>
+
+</body>
+</html>
